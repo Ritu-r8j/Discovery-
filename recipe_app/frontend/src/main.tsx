@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import App from './App';
 import HowToUse from './HowToUse';
 import RecipeResults from './RecipeResults';
+import RecipeDetail from './RecipeDetail';
 import Login from './components/auth/Login';
 import Signup from './components/auth/Signup';
 import Pricing from './Pricing';
@@ -22,6 +23,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/recipes" element={
             <ProtectedRoute>
               <RecipeResults />
+            </ProtectedRoute>
+          } />
+          <Route path="/recipe/:id" element={
+            <ProtectedRoute>
+              <RecipeDetail />
             </ProtectedRoute>
           } />
           <Route path="/login" element={<Login />} />

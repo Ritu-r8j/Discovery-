@@ -16,25 +16,22 @@ const Login: React.FC = () => {
     setLoading(true);
     setError('');
 
-    try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Mock user data
-      const userData = {
-        id: '1',
-        name: 'John Doe',
-        email: email,
-        avatar: ''
-      };
-      
-      login(userData);
-      navigate('/');
-    } catch (err) {
-      setError('Failed to login. Please check your credentials.');
-    } finally {
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    if (email.trim().toLowerCase() !== 'admin@gmail.com' || password !== '123') {
+      setError('Invalid email or password.');
       setLoading(false);
+      return;
     }
+
+    login({
+      id: '1',
+      name: 'Admin',
+      email: 'admin@gmail.com',
+      avatar: '',
+    });
+    navigate('/');
+    setLoading(false);
   };
 
   const handleGoogleLogin = () => {

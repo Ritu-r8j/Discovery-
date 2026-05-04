@@ -10,8 +10,8 @@ import json
 from dotenv import load_dotenv
 load_dotenv()
 
-# Import Spoonacular API functions
-from spoonacular_api import search_recipes_spoonacular, SearchRequest as SpoonacularSearchRequest, ScoredRecipe
+# Recipe source: TheMealDB (free, no API key, no rate limits)
+from mealdb_api import search_recipes_mealdb, SearchRequest, ScoredRecipe
 
 app = FastAPI(title="Recipe Recommendation API", version="1.0.0")
 
@@ -37,7 +37,7 @@ def test_endpoint():
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
-    return {"status": "ok", "using": "Spoonacular API"}
+    return {"status": "ok", "using": "TheMealDB"}
 
 # Load recipes from JSON file
 recipes_data = []
@@ -50,50 +50,26 @@ else:
     print(f"Warning: Data file not found at {data_path}")
 
 @app.post("/recipes/search")
-async def search_recipes(request: SpoonacularSearchRequest):
-    """
-    Search for recipes based on available ingredients using local mock data.
-    """
-    print("SEARCH ENDPOINT CALLED (MOCK MODE)")
-    print(f"Received search request: {request}")
+async def search_recipes(request: SearchRequest):
+    """Search for recipes via TheMealDB."""
+    print(f"SEARCH ENDPOINT CALLED — ingredients={request.ingredients} limit={request.limit}")
     try:
-        # Simple mock search: find recipes that contain ANY of the requested ingredients
-        search_ingredients = [i.lower() for i in request.ingredients]
-        
-        found_recipes = []
-        for recipe in recipes_data:
-            # Check if any recipe ingredient matches the search ingredients
-            recipe_ingredients = [i["name"].lower() for i in recipe.get("ingredients", [])]
-            
-            # Simple matching logic: if any search ingredient is in the recipe
-            match_score = 0
-            for search_ing in search_ingredients:
-                if any(search_ing in recipe_ing for recipe_ing in recipe_ingredients):
-                    match_score += 1
-            
-            if match_score > 0:
-                # Convert to ScoredRecipe format
-                # We need to adapt the JSON structure to the Pydantic models if necessary
-                # But for now, let's just pass the dict and hope Pydantic handles it or we construct it manually
-                
-                # The frontend expects a specific structure. Let's ensure we match it.
-                # The recipes.json structure seems to match the Recipe model in simple_api.py
-                # We need to make sure it matches what the frontend expects.
-                
-                found_recipes.append(ScoredRecipe(recipe=recipe, score=80.0 + (match_score * 5)))
-
-        # Sort by score
-        found_recipes.sort(key=lambda x: x.score, reverse=True)
-        
-        # Limit results
-        limit = request.limit or 10
-        return found_recipes[:limit]
-        
+        scored = search_recipes_mealdb(
+            ingredients=request.ingredients,
+            limit=request.limit or 10,
+            diet=request.diet,
+            cuisine=request.cuisine,
+            intolerances=request.intolerances,
+            maxReadyTime=request.maxReadyTime,
+            type=request.type,
+        )
+        print(f"TheMealDB returned {len(scored)} recipes")
+        return scored
     except Exception as e:
         print(f"Error in search_recipes: {e}")
         import traceback
         traceback.print_exc()
-        return []
+        raise HTTPException(status_code=500, detail="Error searching for recipes")
 
 if __name__ == "__main__":
     import uvicorn

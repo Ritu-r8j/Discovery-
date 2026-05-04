@@ -60,14 +60,12 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleIngredientClick = (ingredient: string) => {
-    console.log(`${ingredient} clicked`);
     if (!ingredients.includes(ingredient)) {
       setIngredients([...ingredients, ingredient]);
     }
   };
 
   const handleNavClick = (section: string) => {
-    console.log(`${section} clicked`);
     if (section === 'How to use') {
       navigate('/how-to-use');
     } else if (section === 'Pricing') {
@@ -78,7 +76,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleKiwiHover = () => {
-    console.log("Applying kiwi hover effects");
     // Change main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -151,7 +148,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleKiwiLeave = () => {
-    console.log("Removing kiwi hover effects");
     // Revert main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -221,7 +217,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleChocolateHover = () => {
-    console.log("Applying chocolate hover effects");
     // Change main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -282,7 +277,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleChocolateLeave = () => {
-    console.log("Removing chocolate hover effects");
     // Revert main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -343,7 +337,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleBerryHover = () => {
-    console.log("Applying berry hover effects");
     // Change main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -447,7 +440,6 @@ const SimpleLandingPage: React.FC = () => {
   };
 
   const handleBerryLeave = () => {
-    console.log("Removing berry hover effects");
     // Revert main background color
     const mainDiv = document.getElementById('main-container');
     if (mainDiv) {
@@ -627,7 +619,6 @@ const SimpleLandingPage: React.FC = () => {
             id="home-nav-button"
             onClick={() => handleNavClick('Home')}
             onMouseEnter={() => {
-              console.log("Home button hovered - removing berry effects");
               handleBerryLeave();
             }}
             style={{ fontSize: '24px', background: 'none', border: 'none', cursor: 'pointer' }} // Scaled font
@@ -735,11 +726,11 @@ const SimpleLandingPage: React.FC = () => {
                   padding: '12px 25px', // Reduced vertical padding
                   fontSize: '16px', // Original font
                   borderRadius: '30px',
-                  border: '2px solid #992254',
+                  border: '2px solid #5B6519',
                   outline: 'none',
                   width: '100%',
                   boxSizing: 'border-box',
-                  boxShadow: '0px 5px 10px 0px #992254'
+                  boxShadow: '0px 5px 10px 0px rgba(91, 101, 25, 0.3)'
                 }}
               />
             </div>
@@ -877,7 +868,6 @@ const SimpleLandingPage: React.FC = () => {
           }}>
             <button
               onMouseEnter={() => {
-                console.log("Berries button hovered - applying berry effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');
@@ -900,7 +890,6 @@ const SimpleLandingPage: React.FC = () => {
                 }
               }}
               onMouseLeave={() => {
-                console.log("Berries button unhovered - removing berry effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');
@@ -973,7 +962,6 @@ const SimpleLandingPage: React.FC = () => {
 
             <button
               onMouseEnter={() => {
-                console.log("Kiwi button hovered - applying kiwi effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');
@@ -985,7 +973,6 @@ const SimpleLandingPage: React.FC = () => {
                 handleKiwiHover();
               }}
               onMouseLeave={() => {
-                console.log("Kiwi button unhovered - removing kiwi effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');
@@ -1042,7 +1029,6 @@ const SimpleLandingPage: React.FC = () => {
 
             <button
               onMouseEnter={() => {
-                console.log("Chocolate button hovered - applying chocolate effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');
@@ -1054,7 +1040,6 @@ const SimpleLandingPage: React.FC = () => {
                 handleChocolateHover();
               }}
               onMouseLeave={() => {
-                console.log("Chocolate button unhovered - removing chocolate effects");
                 const tableFrame = document.getElementById('table-frame');
                 const platesContainer = document.getElementById('plates-container');
                 const centralFrame = document.getElementById('central-frame');

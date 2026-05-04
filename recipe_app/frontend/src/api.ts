@@ -37,29 +37,35 @@ export interface ScoredRecipe {
 export interface SearchRequest {
   ingredients: string[];
   limit?: number;
+  diet?: string;
+  cuisine?: string;
+  intolerances?: string;
+  maxReadyTime?: number;
+  type?: string;
 }
 
 // Search for recipes based on ingredients
 export async function searchRecipes(request: SearchRequest): Promise<ScoredRecipe[]> {
-  try {
-    const response = await fetch(`${API_BASE_URL}/recipes/search`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(request),
-    });
+  const response = await fetch(`${API_BASE_URL}/recipes/search`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(request),
+  });
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = await response.json();
+      if (body?.detail) detail = body.detail;
+    } catch {
+      // body wasn't JSON, keep default
     }
-
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error searching recipes:', error);
-    return [];
+    throw new Error(detail);
   }
+
+  return response.json();
 }
 
 // Check if the backend is healthy

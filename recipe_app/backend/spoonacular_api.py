@@ -46,115 +46,142 @@ class ScoredRecipe(BaseModel):
 class SearchRequest(BaseModel):
     ingredients: List[str]
     limit: Optional[int] = 10
+    diet: Optional[str] = None           # e.g. "vegetarian", "vegan", "gluten free", "ketogenic"
+    cuisine: Optional[str] = None        # e.g. "italian", "indian", "mexican"
+    intolerances: Optional[str] = None   # comma list, e.g. "dairy,peanut"
+    maxReadyTime: Optional[int] = None   # minutes
+    type: Optional[str] = None           # e.g. "main course", "dessert", "breakfast"
 
-def search_recipes_spoonacular(ingredients: List[str], limit: int = 10):
-    """Search for recipes using Spoonacular API"""
+
+def _parse_recipe(detail_data: dict) -> Recipe:
+    """Map a Spoonacular recipe payload (with addRecipeInformation+addRecipeNutrition) to our Recipe model."""
+    steps: List[str] = []
+    if detail_data.get("analyzedInstructions"):
+        steps = [s["step"] for s in detail_data["analyzedInstructions"][0].get("steps", [])]
+
+    nutrition = None
+    if detail_data.get("nutrition") and detail_data["nutrition"].get("nutrients"):
+        nutrients = detail_data["nutrition"]["nutrients"]
+        def _n(name: str):
+            v = next((n["amount"] for n in nutrients if n["name"] == name), None)
+            return int(v) if v is not None else None
+        nutrition = Nutrition(
+            kcal=_n("Calories"),
+            protein=_n("Protein"),
+            carbs=_n("Carbohydrates"),
+            fat=_n("Fat"),
+        )
+
+    cuisines = detail_data.get("cuisines") or []
+    return Recipe(
+        id=str(detail_data["id"]),
+        title=detail_data["title"],
+        cuisine=cuisines[0] if cuisines else None,
+        difficulty="medium",
+        timeMinutes=detail_data.get("readyInMinutes"),
+        servings=detail_data.get("servings"),
+        dietTags=detail_data.get("diets", []),
+        ingredients=[
+            Ingredient(
+                name=i["name"],
+                quantity=i.get("amount"),
+                unit=i.get("unit", ""),
+            )
+            for i in detail_data.get("extendedIngredients", [])
+        ],
+        steps=steps,
+        nutritionPerServing=nutrition,
+        keywords=detail_data.get("dishTypes", []),
+        imageUrl=detail_data.get("image"),
+    )
+
+
+def search_recipes_spoonacular(
+    ingredients: List[str],
+    limit: int = 10,
+    diet: Optional[str] = None,
+    cuisine: Optional[str] = None,
+    intolerances: Optional[str] = None,
+    maxReadyTime: Optional[int] = None,
+    type: Optional[str] = None,
+) -> List[Recipe]:
+    """
+    Two-step search via Spoonacular:
+      1) complexSearch -> ranked list of IDs (supports filters)
+      2) informationBulk -> full details (instructions, ingredients, nutrition) in ONE call
+
+    Total: 2 HTTP calls regardless of result count.
+    """
     if not SPOONACULAR_API_KEY:
         raise HTTPException(status_code=500, detail="Spoonacular API key not configured")
-    
+
+    search_params = {
+        "includeIngredients": ",".join(ingredients),
+        "number": limit,
+        "sort": "max-used-ingredients",
+        "ignorePantry": "true",
+        "apiKey": SPOONACULAR_API_KEY,
+    }
+    if diet:
+        search_params["diet"] = diet
+    if cuisine:
+        search_params["cuisine"] = cuisine
+    if intolerances:
+        search_params["intolerances"] = intolerances
+    if maxReadyTime:
+        search_params["maxReadyTime"] = maxReadyTime
+    if type:
+        search_params["type"] = type
+
+    safe = {k: ("***" if k == "apiKey" else v) for k, v in search_params.items()}
+    print(f"Spoonacular complexSearch params: {safe}")
+
     try:
-        # Build the ingredient string
-        ingredient_string = ",".join(ingredients)
-        
-        # Make API request to find recipes by ingredients
-        url = "https://api.spoonacular.com/recipes/findByIngredients"
-        params = {
-            "ingredients": ingredient_string,
-            "number": limit,
-            "ranking": 1,  # Maximize used ingredients
-            "ignorePantry": True,
-            "apiKey": SPOONACULAR_API_KEY
-        }
-        
-        print(f"Making request to Spoonacular: {url} with params: {params}")
-        response = requests.get(url, params=params)
-        response.raise_for_status()
-        
-        recipes_data = response.json()
-        print(f"Received {len(recipes_data)} recipes from Spoonacular")
-        
-        # Get detailed information for each recipe
-        detailed_recipes = []
-        for recipe_data in recipes_data:
-            try:
-                # Get recipe details
-                detail_url = f"https://api.spoonacular.com/recipes/{recipe_data['id']}/information"
-                detail_params = {
-                    "includeNutrition": False,  # Set to False to reduce API usage
-                    "apiKey": SPOONACULAR_API_KEY
-                }
-                
-                detail_response = requests.get(detail_url, params=detail_params)
-                detail_response.raise_for_status()
-                detail_data = detail_response.json()
-                
-                # Extract steps properly
-                steps = []
-                if "analyzedInstructions" in detail_data and detail_data["analyzedInstructions"]:
-                    steps = [step["step"] for step in detail_data["analyzedInstructions"][0].get("steps", [])]
-                
-                # Extract nutrition data properly
-                nutrition = None
-                if "nutrition" in detail_data and "nutrients" in detail_data["nutrition"]:
-                    nutrients = detail_data["nutrition"]["nutrients"]
-                    kcal = next((n["amount"] for n in nutrients if n["name"] == "Calories"), None)
-                    protein = next((n["amount"] for n in nutrients if n["name"] == "Protein"), None)
-                    carbs = next((n["amount"] for n in nutrients if n["name"] == "Carbohydrates"), None)
-                    fat = next((n["amount"] for n in nutrients if n["name"] == "Fat"), None)
-                    
-                    nutrition = Nutrition(
-                        kcal=int(kcal) if kcal else None,
-                        protein=int(protein) if protein else None,
-                        carbs=int(carbs) if carbs else None,
-                        fat=int(fat) if fat else None
-                    )
-                
-                # Convert to our format
-                recipe = Recipe(
-                    id=str(detail_data["id"]),
-                    title=detail_data["title"],
-                    cuisine=detail_data.get("cuisines", [""])[0] if detail_data.get("cuisines") else None,
-                    difficulty="medium",  # Spoonacular doesn't provide this
-                    timeMinutes=detail_data.get("readyInMinutes"),
-                    servings=detail_data.get("servings"),
-                    dietTags=detail_data.get("diets", []),
-                    ingredients=[
-                        Ingredient(
-                            name=ingredient["name"],
-                            quantity=ingredient.get("amount"),
-                            unit=ingredient.get("unit", "")
-                        ) for ingredient in detail_data.get("extendedIngredients", [])
-                    ],
-                    steps=steps,
-                    nutritionPerServing=nutrition,
-                    keywords=detail_data.get("dishTypes", []),
-                    imageUrl=detail_data.get("image")
-                )
-                
-                detailed_recipes.append(recipe)
-            except Exception as e:
-                print(f"Error fetching details for recipe {recipe_data['id']}: {e}")
-                # Use basic data if detailed fetch fails
-                recipe = Recipe(
-                    id=str(recipe_data["id"]),
-                    title=recipe_data["title"],
-                    imageUrl=recipe_data.get("image"),
-                    ingredients=[
-                        Ingredient(
-                            name=ingredient["name"]
-                        ) for ingredient in recipe_data.get("usedIngredients", []) + recipe_data.get("missedIngredients", [])
-                    ]
-                )
-                detailed_recipes.append(recipe)
-        
-        return detailed_recipes
-        
+        search_resp = requests.get(
+            "https://api.spoonacular.com/recipes/complexSearch",
+            params=search_params,
+            timeout=20,
+        )
+        search_resp.raise_for_status()
+        results = search_resp.json().get("results", [])
+        ids = [str(r["id"]) for r in results if "id" in r]
+        print(f"complexSearch matched {len(ids)} recipes")
+
+        if not ids:
+            return []
+
+        bulk_resp = requests.get(
+            "https://api.spoonacular.com/recipes/informationBulk",
+            params={
+                "ids": ",".join(ids),
+                "includeNutrition": "true",
+                "apiKey": SPOONACULAR_API_KEY,
+            },
+            timeout=30,
+        )
+        bulk_resp.raise_for_status()
+        details = bulk_resp.json()
+        print(f"informationBulk returned {len(details)} recipes")
+        return [_parse_recipe(d) for d in details]
+
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code if e.response is not None else None
+        if status == 402:
+            print("Spoonacular quota exhausted (402 Payment Required)")
+            raise HTTPException(
+                status_code=429,
+                detail="Spoonacular daily free-tier quota reached (150 points). Resets at 00:00 UTC, or use a different API key.",
+            )
+        if status == 401:
+            raise HTTPException(status_code=401, detail="Spoonacular API key is invalid or unauthorized.")
+        print(f"Spoonacular HTTP error {status}: {e}")
+        raise HTTPException(status_code=503, detail=f"Spoonacular returned HTTP {status}.")
     except requests.exceptions.RequestException as e:
-        print(f"Network error when calling Spoonacular API: {e}")
-        raise HTTPException(status_code=503, detail="Error connecting to recipe service")
+        print(f"Network error when calling Spoonacular: {e}")
+        raise HTTPException(status_code=503, detail="Error connecting to recipe service.")
     except Exception as e:
         print(f"Error searching recipes with Spoonacular: {e}")
-        raise HTTPException(status_code=500, detail="Error searching for recipes")
+        raise HTTPException(status_code=500, detail="Error searching for recipes.")
 
 # Create FastAPI app
 app = FastAPI(title="Recipe Recommendation API", version="1.0.0")
